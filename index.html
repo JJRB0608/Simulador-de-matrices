@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Matrices — Métodos de resolución</title>
+<style>
+  :root{
+    --bg:#0f1220; --panel:#1a1f35; --panel2:#232a47; --ink:#e8ecff;
+    --muted:#9aa3c7; --accent:#6c8cff; --accent2:#46d6a8; --warn:#ffcc66;
+    --line:#2f3760; --cell:#11152a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  header{padding:22px 26px;background:linear-gradient(120deg,#1a1f35,#2a1f45);border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:22px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:14px}
+  .wrap{max-width:1100px;margin:0 auto;padding:22px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:20px}
+  .card h2{margin:0 0 12px;font-size:17px;color:var(--accent2)}
+  label{font-size:13px;color:var(--muted);margin-right:8px}
+  input[type=number]{width:64px;background:var(--cell);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 8px;font-size:14px;text-align:center}
+  .row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:8px}
+  button{cursor:pointer;border:none;border-radius:9px;padding:9px 15px;font-size:14px;font-weight:600;background:var(--panel2);color:var(--ink);transition:.15s;border:1px solid var(--line)}
+  button:hover{background:#2e376b}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{background:var(--accent);color:#0b0f22;border-color:transparent}
+  button.primary:hover{filter:brightness(1.1)}
+  button.green{background:var(--accent2);color:#062418;border-color:transparent}
+  button.green:hover{filter:brightness(1.08)}
+  .seg{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .sep{width:2px;background:var(--accent);border-radius:2px;align-self:stretch;margin:0 2px}
+  .matview{border-collapse:collapse;margin:8px 0;font-variant-numeric:tabular-nums}
+  .matview td{border:1px solid var(--line);padding:6px 12px;text-align:center;min-width:46px;background:var(--cell)}
+  .step{background:var(--panel2);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:10px 14px;margin:10px 0}
+  .step .op{color:var(--warn);font-size:13px;margin-bottom:6px;font-family:monospace}
+  .explain{background:rgba(70,214,168,.08);border:1px solid rgba(70,214,168,.3);border-radius:10px;padding:12px 16px;margin:10px 0;font-size:14px}
+  .explain b{color:var(--accent2)}
+  .sol{font-size:15px;margin-top:10px}
+  .sol span{display:inline-block;background:var(--panel2);padding:6px 12px;border-radius:8px;margin:4px 6px 0 0;font-variant-numeric:tabular-nums}
+  .err{color:#ff8989;font-weight:600}
+  .ok{color:var(--accent2);font-weight:600}
+  .muted{color:var(--muted);font-size:13px}
+  .matrix-bracket{display:inline-flex;align-items:stretch}
+  details{margin-top:8px}
+  summary{cursor:pointer;color:var(--accent);font-size:13px}
+  .pill{font-size:12px;color:var(--muted)}
+  .scrollx{overflow-x:auto}
+  .hint{font-size:12px;color:var(--muted);margin-top:4px}
+  .square-only{font-size:11px;background:var(--line);color:var(--muted);padding:2px 8px;border-radius:20px;margin-left:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Simulador de Matrices</h1>
+  <p>Define filas y columnas, carga la matriz y resuélvela. Cada método explica cómo se hace y muestra los pasos.</p>
+</header>
+
+<div class="wrap">
+
+  <div class="card" style="border-color:#7a5cff">
+    <h2 style="color:#b9a6ff">0 · (Opcional) Cargar un sistema de ecuaciones</h2>
+    <p class="hint">Escribe una ecuación por línea. Usa cualquier variable (x, y, z… o x1, x2, x3…). Acepta coeficientes enteros, decimales y fracciones (ej. <code>1/2</code>). El sistema se convertirá automáticamente en la matriz A y el vector b de abajo, listos para aplicar cualquier método.</p>
+    <textarea id="eqInput" rows="4" style="width:100%;background:var(--cell);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px;font-size:14px;font-family:monospace;resize:vertical">2x + y - z = 8
+-3x - y + 2z = -11
+-2x + y + 2z = -3</textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" onclick="parseEquations()">Convertir a matriz ↓</button>
+      <button onclick="loadEqExample()">Ejemplo</button>
+    </div>
+    <div id="eqMsg" class="hint"></div>
+  </div>
+
+  <div class="card">
+    <h2>1 · Define el tamaño</h2>
+    <div class="row">
+      <span><label>Filas (m):</label><input type="number" id="rows" min="1" max="8" value="3"></span>
+      <span><label>Columnas (n):</label><input type="number" id="cols" min="1" max="8" value="3"></span>
+      <button class="primary" onclick="buildGrid()">Crear matriz</button>
+      <button onclick="fillExample()">Ejemplo 3×3</button>
+      <button onclick="fillRandom()">Aleatoria</button>
+      <button onclick="fillZero()">Limpiar</button>
+    </div>
+    <p class="hint">Las <b>filas</b> son las ecuaciones del sistema y las <b>columnas</b> las incógnitas (x₁…xₙ). La columna azul es el vector <b>b</b> (lado derecho de A·x = b); solo se usa al resolver sistemas. Determinante, inversa y pivoteo requieren matriz cuadrada (m = n).</p>
+  </div>
+
+  <div class="card">
+    <h2>2 · Carga los valores</h2>
+    <div class="scrollx"><div id="gridHost"></div></div>
+    <p class="hint" id="shapeInfo"></p>
+  </div>
+
+  <div class="card">
+    <h2>3 · Elige qué calcular</h2>
+    <div class="seg">
+      <button class="green" onclick="run('transpose')">Transpuesta</button>
+      <button class="green" id="btnDet" onclick="run('det')">Determinante (Laplace)<span class="square-only">cuadrada</span></button>
+      <button class="green" id="btnInv" onclick="run('inverse')">Inversa<span class="square-only">cuadrada</span></button>
+      <div class="sep"></div>
+      <button class="primary" onclick="run('gauss')">Gauss (Ax=b)</button>
+      <button class="primary" onclick="run('gaussjordan')">Gauss-Jordan (Ax=b)</button>
+      <button class="primary" id="btnPivot" onclick="run('pivot')">Pivoteo parcial (Ax=b)<span class="square-only">cuadrada</span></button>
+      <div class="sep"></div>
+      <button onclick="run('rouche')" style="background:#7a5cff;color:#fff;border-color:transparent">Rouché-Frobenius</button>
+    </div>
+    <p class="hint">Los métodos marcados como <b>cuadrada</b> se deshabilitan automáticamente si m ≠ n. Gauss y Gauss-Jordan funcionan con cualquier tamaño y detectan sistemas sin solución o con infinitas soluciones. <b>Rouché-Frobenius</b> clasifica el sistema comparando rangos.</p>
+  </div>
+
+  <div class="card results" id="out" style="display:none">
+    <h2 id="outTitle">Resultado</h2>
+    <div id="outBody"></div>
+  </div>
+
+</div>
+
+<script>
+let M_ROWS = 3, N_COLS = 3;
+
+function isSquare(){ return M_ROWS === N_COLS; }
+
+function refreshSquareButtons(){
+  const sq = isSquare();
+  ['btnDet','btnInv','btnPivot'].forEach(id=>document.getElementById(id).disabled = !sq);
+  document.getElementById('shapeInfo').innerHTML =
+    `Matriz actual: <b>${M_ROWS}×${N_COLS}</b> — ${sq ? '<span class="ok">cuadrada</span> (todos los métodos disponibles)' : '<span style="color:var(--warn)">rectangular</span> (solo Transpuesta, Gauss y Gauss-Jordan)'}.`;
+}
+
+function buildGrid(){
+  M_ROWS = Math.max(1, Math.min(8, parseInt(document.getElementById('rows').value)||3));
+  N_COLS = Math.max(1, Math.min(8, parseInt(document.getElementById('cols').value)||3));
+  document.getElementById('rows').value = M_ROWS;
+  document.getElementById('cols').value = N_COLS;
+  const host = document.getElementById('gridHost');
+  let html = '<table style="border-collapse:separate;border-spacing:0"><tr><td></td>';
+  for(let j=0;j<N_COLS;j++) html += `<td class="pill" style="text-align:center;padding:4px">x${j+1}</td>`;
+  html += '<td style="width:14px"></td><td class="pill" style="text-align:center;padding:4px;color:var(--accent)">b</td></tr>';
+  for(let i=0;i<M_ROWS;i++){
+    html += '<tr><td class="pill" style="padding:4px 8px 4px 0">F'+(i+1)+'</td>';
+    for(let j=0;j<N_COLS;j++) html += `<td style="padding:3px"><input class="mc" data-i="${i}" data-j="${j}" value="0"></td>`;
+    html += '<td></td>';
+    html += `<td style="padding:3px"><input class="bc" data-i="${i}" value="0"></td></tr>`;
+  }
+  html += '</table>';
+  host.innerHTML = html;
+  host.querySelectorAll('input').forEach(inp=>{
+    inp.style.cssText='width:70px;background:var(--cell);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:8px;text-align:center;font-size:14px;';
+    if(inp.classList.contains('bc')) inp.style.borderColor='var(--accent)';
+  });
+  refreshSquareButtons();
+}
+
+function readMatrix(){
+  const A = Array.from({length:M_ROWS},()=>Array(N_COLS).fill(0));
+  const b = Array(M_ROWS).fill(0);
+  document.querySelectorAll('.mc').forEach(inp=>{ A[+inp.dataset.i][+inp.dataset.j] = parseFloat(inp.value)||0; });
+  document.querySelectorAll('.bc').forEach(inp=>{ b[+inp.dataset.i] = parseFloat(inp.value)||0; });
+  return {A,b};
+}
+
+function fillExample(){
+  document.getElementById('rows').value=3; document.getElementById('cols').value=3; buildGrid();
+  const A=[[2,1,-1],[-3,-1,2],[-2,1,2]], b=[8,-11,-3];
+  document.querySelectorAll('.mc').forEach(inp=>inp.value=A[+inp.dataset.i][+inp.dataset.j]);
+  document.querySelectorAll('.bc').forEach(inp=>inp.value=b[+inp.dataset.i]);
+}
+function fillRandom(){
+  document.querySelectorAll('.mc').forEach(inp=>inp.value=Math.floor(Math.random()*11)-5);
+  document.querySelectorAll('.bc').forEach(inp=>inp.value=Math.floor(Math.random()*21)-10);
+}
+function fillZero(){ document.querySelectorAll('.mc,.bc').forEach(inp=>inp.value=0); }
+
+/* ---------- helpers ---------- */
+// Aproxima un decimal a fracción a/b por fracciones continuas (denominador máx. limitado)
+function toFraction(x, maxDen){
+  maxDen = maxDen || 10000;
+  const sign = x<0 ? -1 : 1;
+  x = Math.abs(x);
+  let h1=1,h0=0,k1=0,k0=1,b=x;
+  do{
+    const a=Math.floor(b);
+    let h2=a*h1+h0; h0=h1; h1=h2;
+    let k2=a*k1+k0; k0=k1; k1=k2;
+    if(k1>maxDen) break;
+    if(Math.abs(x - h1/k1) < 1e-9) break;
+    b = 1/(b-a);
+  } while(isFinite(b) && b<1e9);
+  return {num: sign*h1, den: k1};
+}
+function fmt(x){
+  if(!isFinite(x)) return '∞';
+  if(Math.abs(x)<1e-10) return '0';
+  // entero exacto
+  if(Math.abs(x-Math.round(x))<1e-9) return String(Math.round(x));
+  const f=toFraction(x);
+  // si la fracción reconstruye bien el valor, mostrarla; si no, decimal de respaldo
+  if(f.den!==0 && Math.abs(f.num/f.den - x) < 1e-6){
+    if(f.den===1) return String(f.num);
+    return `${f.num}/${f.den}`;
+  }
+  let r=Math.round(x*1000)/1000;
+  return String(r);
+}
+function matTable(M, sepCol){
+  let h='<div class="matrix-bracket"><table class="matview"><tbody>';
+  for(let i=0;i<M.length;i++){
+    h+='<tr>';
+    for(let j=0;j<M[i].length;j++){
+      const border=(sepCol!==undefined && j===sepCol)?'border-left:3px solid var(--accent);':'';
+      h+=`<td style="${border}">${fmt(M[i][j])}</td>`;
+    }
+    h+='</tr>';
+  }
+  return h+'</tbody></table></div>';
+}
+
+/* ---------- TRANSPOSE (any m×n) ---------- */
+function doTranspose(A){
+  const m=A.length, n=A[0].length;
+  const T=Array.from({length:n},()=>Array(m).fill(0));
+  for(let i=0;i<m;i++)for(let j=0;j<n;j++) T[j][i]=A[i][j];
+  let body=`<div class="explain"><b>Transpuesta (Aᵀ).</b> Se intercambian filas por columnas: <code>Aᵀ[j][i] = A[i][j]</code>. Una matriz ${m}×${n} se convierte en una ${n}×${m}. La fila 1 pasa a ser la columna 1, etc.</div>`;
+  body+=`<p class="muted">Matriz original A (${m}×${n}):</p>`+matTable(A);
+  body+=`<p class="muted">Resultado Aᵀ (${n}×${m}):</p>`+matTable(T);
+  return {title:'Transpuesta Aᵀ', body};
+}
+
+/* ---------- DETERMINANT (Laplace, square only) ---------- */
+function detLaplace(M){
+  const n=M.length;
+  if(n===1) return {val:M[0][0]};
+  if(n===2) return {val:M[0][0]*M[1][1]-M[0][1]*M[1][0]};
+  let val=0, terms=[];
+  for(let j=0;j<n;j++){
+    const minor=M.slice(1).map(r=>r.filter((_,k)=>k!==j));
+    const sub=detLaplace(minor);
+    const sign=(j%2===0)?1:-1;
+    val+=sign*M[0][j]*sub.val;
+    terms.push(`${sign<0?'−':'+'} ${fmt(M[0][j])}·M<sub>1,${j+1}</sub>`);
+  }
+  return {val, terms};
+}
+function doDet(A){
+  if(!isSquare()) return {title:'Determinante', body:'<p class="err">El determinante solo existe para matrices cuadradas (m = n).</p>'};
+  if(M_ROWS>6) return {title:'Determinante', body:'<p class="err">Laplace es muy lento para n&gt;6. Usa una matriz más pequeña.</p>'};
+  const res=detLaplace(A);
+  let body=`<div class="explain"><b>Determinante por cofactores (Laplace).</b> Se expande por la primera fila: para cada a<sub>1j</sub> se calcula su menor M<sub>1,j</sub> (determinante al borrar fila 1 y columna j), con signo (−1)<sup>1+j</sup>:<br><br><code>det(A) = Σ<sub>j</sub> (−1)<sup>1+j</sup> · a<sub>1j</sub> · M<sub>1,j</sub></code><br><br>Se repite recursivamente hasta llegar a 2×2, donde det = a·d − b·c.</div>`;
+  body+='<p class="muted">Matriz A:</p>'+matTable(A);
+  if(res.terms) body+='<div class="step"><div class="op">Expansión por la fila 1:</div>det(A) = '+res.terms.join(' ')+'</div>';
+  body+=`<div class="sol"><span style="background:var(--accent2);color:#062418;font-weight:700">det(A) = ${fmt(res.val)}</span></div>`;
+  if(Math.abs(res.val)<1e-9) body+='<p class="muted">det(A) = 0 ⇒ la matriz es <b>singular</b> (sin inversa, sin solución única).</p>';
+  return {title:'Determinante (Laplace)', body};
+}
+
+/* ---------- INVERSE (square only) ---------- */
+function doInverse(A){
+  if(!isSquare()) return {title:'Inversa', body:'<p class="err">La inversa solo existe para matrices cuadradas (m = n).</p>'};
+  const N=N_COLS;
+  let M=A.map((r,i)=>r.concat(Array.from({length:N},(_,j)=>i===j?1:0)));
+  let body=`<div class="explain"><b>Inversa por Gauss-Jordan.</b> Se forma <code>[A | I]</code> y se reduce la izquierda a la identidad; lo que queda a la derecha es <code>A⁻¹</code>. Si un pivote no se puede hacer no nulo, la matriz no tiene inversa.</div>`;
+  body+='<p class="muted">Aumentada inicial [A | I]:</p>'+matTable(M,N);
+  let steps='';
+  for(let c=0;c<N;c++){
+    let p=c; while(p<N && Math.abs(M[p][c])<1e-12)p++;
+    if(p===N){ body+='<p class="err">Sin pivote en la columna '+(c+1)+': matriz singular, <b>no tiene inversa</b>.</p>'; return {title:'Inversa A⁻¹', body}; }
+    if(p!==c){ [M[p],M[c]]=[M[c],M[p]]; steps+=`<div class="step"><div class="op">F${c+1} ↔ F${p+1}</div>${matTable(M,N)}</div>`; }
+    const pv=M[c][c];
+    if(Math.abs(pv-1)>1e-12){ M[c]=M[c].map(v=>v/pv); steps+=`<div class="step"><div class="op">F${c+1} → F${c+1} ÷ ${fmt(pv)}</div>${matTable(M,N)}</div>`; }
+    for(let r=0;r<N;r++) if(r!==c && Math.abs(M[r][c])>1e-12){
+      const f=M[r][c]; M[r]=M[r].map((v,k)=>v-f*M[c][k]);
+      steps+=`<div class="step"><div class="op">F${r+1} → F${r+1} − (${fmt(f)})·F${c+1}</div>${matTable(M,N)}</div>`;
+    }
+  }
+  body+='<details open><summary>Ver pasos</summary>'+steps+'</details>';
+  body+='<p class="muted">Inversa A⁻¹:</p>'+matTable(M.map(r=>r.slice(N)));
+  return {title:'Inversa A⁻¹', body};
+}
+
+/* ---------- ROW ECHELON (Gauss) — works for any m×n ---------- */
+function doGauss(A,b,withPivot){
+  if(withPivot && !isSquare()) return {title:'Pivoteo parcial', body:'<p class="err">El pivoteo parcial de este simulador está pensado para sistemas cuadrados (m = n). Usa Gauss o Gauss-Jordan para sistemas rectangulares.</p>'};
+  const m=M_ROWS, n=N_COLS;
+  let aug=A.map((r,i)=>r.concat([b[i]]));
+  const title=withPivot?'Gauss con pivoteo parcial':'Eliminación de Gauss';
+  let intro=withPivot
+    ? `<div class="explain"><b>Gauss con pivoteo parcial.</b> Antes de eliminar cada columna se elige como pivote la fila con mayor |valor| y se intercambia hacia arriba, reduciendo errores numéricos. Se llega a forma triangular superior y se resuelve por sustitución hacia atrás.</div>`
+    : `<div class="explain"><b>Eliminación de Gauss.</b> Sobre <code>[A | b]</code> se hacen ceros bajo cada pivote para obtener forma <b>escalonada</b> (triangular). Operación: <code>F<sub>r</sub> → F<sub>r</sub> − (a<sub>r,c</sub>/a<sub>c,c</sub>)·F<sub>c</sub></code>. Luego <b>sustitución hacia atrás</b>.</div>`;
+  let body=intro+'<p class="muted">Aumentada [A | b]:</p>'+matTable(aug,n);
+  let steps='', pivotCols=[], pr=0;
+  for(let col=0; col<n && pr<m; col++){
+    let sel=pr;
+    if(withPivot){ for(let r=pr+1;r<m;r++) if(Math.abs(aug[r][col])>Math.abs(aug[sel][col])) sel=r; }
+    else { while(sel<m && Math.abs(aug[sel][col])<1e-12) sel++; if(sel===m) continue; }
+    if(Math.abs(aug[sel][col])<1e-12) continue;
+    if(sel!==pr){ [aug[sel],aug[pr]]=[aug[pr],aug[sel]]; steps+=`<div class="step"><div class="op">F${pr+1} ↔ F${sel+1}${withPivot?' (mayor |valor| col '+(col+1)+')':''}</div>${matTable(aug,n)}</div>`; }
+    for(let r=pr+1;r<m;r++) if(Math.abs(aug[r][col])>1e-12){
+      const f=aug[r][col]/aug[pr][col];
+      aug[r]=aug[r].map((v,k)=>v-f*aug[pr][k]);
+      steps+=`<div class="step"><div class="op">F${r+1} → F${r+1} − (${fmt(f)})·F${pr+1}</div>${matTable(aug,n)}</div>`;
+    }
+    pivotCols.push(col); pr++;
+  }
+  body+='<details open><summary>Ver pasos de eliminación</summary>'+steps+'</details>';
+  body+='<p class="muted">Forma escalonada (triangular):</p>'+matTable(aug,n);
+  body+=analyzeSystem(aug, pivotCols, false);
+  return {title, body};
+}
+
+/* ---------- GAUSS-JORDAN (RREF) — works for any m×n ---------- */
+function doGaussJordan(A,b){
+  const m=M_ROWS, n=N_COLS;
+  let aug=A.map((r,i)=>r.concat([b[i]]));
+  let body=`<div class="explain"><b>Gauss-Jordan.</b> Se lleva <code>[A | b]</code> a forma <b>escalonada reducida</b>: cada pivote vale 1 y tiene ceros arriba y abajo. Las incógnitas se leen directamente, sin sustitución hacia atrás.</div>`;
+  body+='<p class="muted">Aumentada [A | b]:</p>'+matTable(aug,n);
+  let steps='', pivotCols=[], pr=0;
+  for(let col=0; col<n && pr<m; col++){
+    let sel=pr; while(sel<m && Math.abs(aug[sel][col])<1e-12) sel++;
+    if(sel===m) continue;
+    if(sel!==pr){ [aug[sel],aug[pr]]=[aug[pr],aug[sel]]; steps+=`<div class="step"><div class="op">F${pr+1} ↔ F${sel+1}</div>${matTable(aug,n)}</div>`; }
+    const pv=aug[pr][col];
+    if(Math.abs(pv-1)>1e-12){ aug[pr]=aug[pr].map(v=>v/pv); steps+=`<div class="step"><div class="op">F${pr+1} → F${pr+1} ÷ ${fmt(pv)}</div>${matTable(aug,n)}</div>`; }
+    for(let r=0;r<m;r++) if(r!==pr && Math.abs(aug[r][col])>1e-12){
+      const f=aug[r][col]; aug[r]=aug[r].map((v,k)=>v-f*aug[pr][k]);
+      steps+=`<div class="step"><div class="op">F${r+1} → F${r+1} − (${fmt(f)})·F${pr+1}</div>${matTable(aug,n)}</div>`;
+    }
+    pivotCols.push(col); pr++;
+  }
+  body+='<details open><summary>Ver pasos</summary>'+steps+'</details>';
+  body+='<p class="muted">Forma escalonada reducida:</p>'+matTable(aug,n);
+  body+=analyzeSystem(aug, pivotCols, true);
+  return {title:'Gauss-Jordan', body};
+}
+
+/* ---------- analyze solution from echelon/RREF ---------- */
+function analyzeSystem(aug, pivotCols, isRREF){
+  const m=M_ROWS, n=N_COLS;
+  // inconsistency: a row 0...0 | nonzero
+  for(let i=0;i<m;i++){
+    const lhsZero=aug[i].slice(0,n).every(v=>Math.abs(v)<1e-9);
+    if(lhsZero && Math.abs(aug[i][n])>1e-9)
+      return `<p class="err">Fila ${i+1}: 0 = ${fmt(aug[i][n])} ⇒ el sistema es <b>incompatible</b> (no tiene solución).</p>`;
+  }
+  const rank=pivotCols.length;
+  if(rank < n){
+    const freeVars=[];
+    for(let j=0;j<n;j++) if(!pivotCols.includes(j)) freeVars.push('x'+(j+1));
+    let h=`<p class="ok">Sistema <b>compatible indeterminado</b>: rango = ${rank} &lt; ${n} incógnitas ⇒ tiene <b>infinitas soluciones</b> con ${n-rank} variable(s) libre(s): ${freeVars.join(', ')}.</p>`;
+    if(isRREF){
+      h+='<div class="explain"><b>Solución general</b> (variables libres como parámetros):</div><div class="sol">';
+      for(let pi=0;pi<pivotCols.length;pi++){
+        const col=pivotCols[pi];
+        let terms=[];
+        for(let j=0;j<n;j++) if(j!==col && Math.abs(aug[pi][j])>1e-9) terms.push(`${fmt(-aug[pi][j])}·x${j+1}`);
+        const rhs=fmt(aug[pi][n]);
+        h+=`<span>x${col+1} = ${rhs}${terms.length? ' + '+terms.join(' + '):''}</span>`;
+      }
+      h+='</div><p class="hint">Las variables libres ('+freeVars.join(', ')+') pueden tomar cualquier valor.</p>';
+    } else {
+      h+='<p class="hint">Usa Gauss-Jordan para ver la solución general en términos de las variables libres.</p>';
+    }
+    return h;
+  }
+  // unique solution (rank === n). Need at least n pivot rows.
+  const x=Array(n).fill(0);
+  if(isRREF){
+    for(let pi=0;pi<pivotCols.length;pi++) x[pivotCols[pi]]=aug[pi][n];
+  } else {
+    // back substitution on echelon form
+    let bs='';
+    for(let i=rank-1;i>=0;i--){
+      const col=pivotCols[i];
+      let s=aug[i][n], expr=[];
+      for(let j=col+1;j<n;j++){ s-=aug[i][j]*x[j]; if(Math.abs(aug[i][j])>1e-12) expr.push(`${fmt(aug[i][j])}·x${j+1}`); }
+      x[col]=s/aug[i][col];
+      bs+=`<div class="step"><div class="op">Fila ${i+1}: ${fmt(aug[i][col])}·x${col+1}${expr.length?' + '+expr.join(' + '):''} = ${fmt(aug[i][n])}</div>x${col+1} = ${fmt(x[col])}</div>`;
+    }
+    var backHtml='<details><summary>Ver sustitución hacia atrás</summary>'+bs+'</details>';
+  }
+  let h=(typeof backHtml!=='undefined'?backHtml:'')+'<div class="explain"><b>Sistema compatible determinado — solución única:</b></div><div class="sol">';
+  for(let i=0;i<n;i++) h+=`<span>x${i+1} = ${fmt(x[i])}</span>`;
+  return h+'</div>';
+}
+
+/* ---------- rank via Gaussian elimination ---------- */
+function rankOf(rows){
+  const m=rows.length, n=rows[0].length;
+  let M=rows.map(r=>r.slice()), pr=0;
+  for(let col=0; col<n && pr<m; col++){
+    let sel=pr; while(sel<m && Math.abs(M[sel][col])<1e-9) sel++;
+    if(sel===m) continue;
+    [M[sel],M[pr]]=[M[pr],M[sel]];
+    for(let r=0;r<m;r++) if(r!==pr && Math.abs(M[r][col])>1e-9){
+      const f=M[r][col]/M[pr][col];
+      M[r]=M[r].map((v,k)=>v-f*M[pr][k]);
+    }
+    pr++;
+  }
+  return pr;
+}
+
+/* ---------- ROUCHÉ-FROBENIUS ---------- */
+function doRouche(A,b){
+  const m=M_ROWS, n=N_COLS;
+  const aug=A.map((r,i)=>r.concat([b[i]]));
+  const rA=rankOf(A);
+  const rAb=rankOf(aug);
+  const homog=b.every(v=>Math.abs(v)<1e-12);
+
+  let body=`<div class="explain"><b>Teorema de Rouché-Frobenius.</b> Clasifica el sistema A·x = b de ${m} ecuaciones y ${n} incógnitas comparando el rango de la matriz de coeficientes <b>rango(A)</b> con el de la matriz ampliada <b>rango(A|b)</b>:<br><br>
+  • Si <code>rango(A) ≠ rango(A|b)</code> → <b>Incompatible</b> (sin solución).<br>
+  • Si <code>rango(A) = rango(A|b) = n</code> (nº de incógnitas) → <b>Compatible determinado</b> (solución única).<br>
+  • Si <code>rango(A) = rango(A|b) &lt; n</code> → <b>Compatible indeterminado</b> (infinitas soluciones, con n − rango variables libres).</div>`;
+
+  body+='<p class="muted">Matriz de coeficientes A:</p>'+matTable(A);
+  body+='<p class="muted">Matriz ampliada [A | b]:</p>'+matTable(aug,n);
+
+  body+='<div class="step"><div class="op">Rangos calculados (por reducción de filas)</div>'+
+        `rango(A) = <b>${rA}</b> &nbsp;·&nbsp; rango(A|b) = <b>${rAb}</b> &nbsp;·&nbsp; nº de incógnitas n = <b>${n}</b></div>`;
+
+  // homogeneity
+  body+=`<div class="explain"><b>¿Homogéneo?</b> Un sistema es homogéneo si todos los términos independientes son 0 (b = 0). Este sistema es <b>${homog?'HOMOGÉNEO':'NO homogéneo'}</b>.`;
+  if(homog) body+=' Todo sistema homogéneo es siempre compatible (al menos admite la solución trivial x = 0), por lo que nunca puede ser incompatible.';
+  body+='</div>';
+
+  // classification
+  let verdict='';
+  if(rA!==rAb){
+    verdict=`<span style="background:#ff8989;color:#2a0000">SISTEMA INCOMPATIBLE — sin solución</span>`;
+    body+='<div class="sol">'+verdict+'</div>';
+    body+=`<p class="hint">Como rango(A) = ${rA} ≠ ${rAb} = rango(A|b), al reducir aparece una fila del tipo 0 = (valor ≠ 0), imposible de satisfacer.</p>`;
+  } else if(rA===n){
+    verdict=`<span style="background:var(--accent2);color:#062418">COMPATIBLE DETERMINADO — solución única</span>`;
+    body+='<div class="sol">'+verdict+'</div>';
+    body+=`<p class="hint">rango(A) = rango(A|b) = ${rA} = n. ${homog?'La única solución es la trivial x = 0.':'Existe exactamente una solución; resuélvela con Gauss o Gauss-Jordan.'}</p>`;
+  } else {
+    const libres=n-rA;
+    verdict=`<span style="background:var(--warn);color:#3a2a00">COMPATIBLE INDETERMINADO — infinitas soluciones</span>`;
+    body+='<div class="sol">'+verdict+'</div>';
+    body+=`<p class="hint">rango(A) = rango(A|b) = ${rA} &lt; n = ${n} ⇒ hay <b>${libres}</b> variable(s) libre(s). El conjunto de soluciones forma un espacio de dimensión ${libres}${homog?' (todas las soluciones son combinación lineal de '+libres+' vector(es), el espacio nulo de A)':''}. Usa Gauss-Jordan para ver la solución general.</p>`;
+  }
+
+  return {title:'Clasificación · Rouché-Frobenius', body};
+}
+
+/* ---------- dispatcher ---------- */
+function run(kind){
+  const {A,b}=readMatrix();
+  let res;
+  if(kind==='transpose') res=doTranspose(A);
+  else if(kind==='det') res=doDet(A);
+  else if(kind==='inverse') res=doInverse(A);
+  else if(kind==='gauss') res=doGauss(A,b,false);
+  else if(kind==='pivot') res=doGauss(A,b,true);
+  else if(kind==='gaussjordan') res=doGaussJordan(A,b);
+  else if(kind==='rouche') res=doRouche(A,b);
+  document.getElementById('out').style.display='block';
+  document.getElementById('outTitle').innerHTML=res.title;
+  document.getElementById('outBody').innerHTML=res.body;
+  document.getElementById('out').scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------- PARSER: sistema de ecuaciones → matriz ---------- */
+function loadEqExample(){
+  document.getElementById('eqInput').value =
+    "x + 2y + z = 6\n2x - y + 3z = 14\n-x + y - z = -4";
+  document.getElementById('eqMsg').innerHTML='';
+}
+
+function parseCoef(str){
+  str=str.replace(/\s+/g,'');
+  if(str===''||str==='+') return 1;
+  if(str==='-') return -1;
+  if(str.includes('/')){ const p=str.split('/'); return parseFloat(p[0])/parseFloat(p[1]); }
+  return parseFloat(str);
+}
+
+// devuelve {vars:{nombre:coef}, cte:valor} de un lado de la ecuación
+function parseSide(side){
+  const res={vars:{}, cte:0};
+  // normalizar signos: a-b => a+-b ; quitar espacios alrededor de operadores
+  let s=side.replace(/\s+/g,'');
+  s=s.replace(/-/g,'+-');
+  if(s.startsWith('+')) s=s.slice(1);
+  const terms=s.split('+').filter(t=>t!=='');
+  for(const t of terms){
+    const m=t.match(/^([+\-]?[\d.\/]*)\*?([a-zA-Z][a-zA-Z0-9_]*)?$/);
+    if(!m) throw new Error('No se entiende el término "'+t+'"');
+    const coefStr=m[1], varName=m[2];
+    if(varName){
+      const c=parseCoef(coefStr);
+      if(isNaN(c)) throw new Error('Coeficiente inválido en "'+t+'"');
+      res.vars[varName]=(res.vars[varName]||0)+c;
+    } else {
+      const c=parseCoef(coefStr);
+      if(isNaN(c)) throw new Error('Número inválido en "'+t+'"');
+      res.cte+=c;
+    }
+  }
+  return res;
+}
+
+function naturalCmp(a,b){
+  return a.replace(/\d+/g,n=>n.padStart(6,'0')).localeCompare(b.replace(/\d+/g,n=>n.padStart(6,'0')));
+}
+
+function parseEquations(){
+  const msg=document.getElementById('eqMsg');
+  const lines=document.getElementById('eqInput').value.split('\n').map(l=>l.trim()).filter(l=>l!=='');
+  if(lines.length===0){ msg.innerHTML='<span class="err">Escribe al menos una ecuación.</span>'; return; }
+  try{
+    const parsed=[]; const varSet=new Set();
+    for(const line of lines){
+      if(!line.includes('=')) throw new Error('Falta el signo "=" en: "'+line+'"');
+      if(line.split('=').length!==2) throw new Error('Debe haber un solo "=" en: "'+line+'"');
+      const [l,r]=line.split('=');
+      const L=parseSide(l), R=parseSide(r);
+      Object.keys(L.vars).forEach(v=>varSet.add(v));
+      Object.keys(R.vars).forEach(v=>varSet.add(v));
+      parsed.push({L,R});
+    }
+    const vars=[...varSet].sort(naturalCmp);
+    if(vars.length===0) throw new Error('No se detectó ninguna variable.');
+    if(vars.length>8 || parsed.length>8) throw new Error('Máximo 8 ecuaciones y 8 variables.');
+
+    // construir A y b: variables a la izquierda, constantes a la derecha
+    const A=parsed.map(({L,R})=>vars.map(v=>(L.vars[v]||0)-(R.vars[v]||0)));
+    const b=parsed.map(({L,R})=>R.cte-L.cte);
+
+    // cargar en la cuadrícula
+    document.getElementById('rows').value=parsed.length;
+    document.getElementById('cols').value=vars.length;
+    buildGrid();
+    document.querySelectorAll('.mc').forEach(inp=>inp.value=fmtInput(A[+inp.dataset.i][+inp.dataset.j]));
+    document.querySelectorAll('.bc').forEach(inp=>inp.value=fmtInput(b[+inp.dataset.i]));
+    // renombrar encabezados de columna con los nombres reales de variable
+    document.querySelectorAll('#gridHost tr:first-child td.pill').forEach((td,idx)=>{ if(idx<vars.length) td.textContent=vars[idx]; });
+
+    msg.innerHTML='<span class="ok">✓ Sistema convertido: '+parsed.length+' ecuación(es), '+vars.length+' variable(s) ('+vars.join(', ')+'). Matriz cargada abajo — ya puedes aplicar cualquier método.</span>';
+    document.getElementById('shapeInfo').scrollIntoView({behavior:'smooth',block:'center'});
+  }catch(e){
+    msg.innerHTML='<span class="err">Error: '+e.message+'</span>';
+  }
+}
+function fmtInput(x){
+  if(Math.abs(x-Math.round(x))<1e-9) return String(Math.round(x));
+  return String(Math.round(x*1e6)/1e6);
+}
+
+buildGrid();
+</script>
+</body>
+</html>
